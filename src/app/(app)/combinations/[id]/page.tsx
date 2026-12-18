@@ -4,7 +4,7 @@ import { requireUser } from "@/server/auth";
 import { listCategoriesAdmin } from "@/server/services/admin";
 import { ApiError } from "@/server/http";
 import { getCombinationDetail, type CombinationDetail } from "@/server/services/combination-detail";
-import { blockLabel, JUDGE_LABEL } from "@/lib/domain/constants";
+import { articleTypeLabel, blockLabel, JUDGE_LABEL } from "@/lib/domain/constants";
 import { can, canDelete } from "@/lib/domain/permissions";
 import { date, dateTime, int, pct, yen } from "@/lib/format";
 import { Card, CardTitle, Chip, JudgeBadge, LinkButton, MarketJudgeBadge, MediaBadge, SourceBadge, StatTile } from "@/components/ui";
@@ -12,6 +12,7 @@ import { DetailActions, JudgeBasisLine, MemoComposer } from "./detail-client";
 import { ArticleAnalyzeButton } from "./media-panels";
 import { VideoBlock, aspect } from "./video-block";
 import { Fold } from "./fold";
+import { BackLink } from "@/components/back-link";
 import { ArticleEmbed } from "./article-embed";
 import { listExtraVideos } from "@/server/services/combination-videos";
 import { MAX_VIDEOS } from "@/lib/domain/combination-videos";
@@ -47,15 +48,16 @@ export default async function CombinationPage({ params, searchParams }: PageProp
           <Link href="/register" className="underline font-bold">同じ商材の外れた組み合わせも登録する</Link>
         </div>
       ) : null}
-      <Link href={`/?category=${d.category.id}`} className="text-sm underline underline-offset-2 w-fit">
+      <BackLink href={`/?category=${d.category.id}`} backIfFrom="/" className="text-sm underline underline-offset-2 w-fit">
         ← {d.category.name}のギャラリーに戻る
-      </Link>
+      </BackLink>
 
       <div className="flex flex-col gap-2.5 min-w-0">
           <div className="flex flex-wrap gap-1.5">
             <SourceBadge origin={d.origin} long />
             {d.origin === "market" ? <MarketJudgeBadge /> : <JudgeBadge judge={d.judge} manual={Boolean(d.judgeManual) && !d.judgeManual?.reason} detail={d.judgeManual?.reason || undefined} />}
             <MediaBadge media={d.media} />
+            {d.article.articleType ? <Chip>{articleTypeLabel(d.article.articleType)}</Chip> : null}
             <Chip>配信期間 {date(d.startDate)}〜{d.endDate ? date(d.endDate) : "配信中"}</Chip>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -68,7 +70,7 @@ export default async function CombinationPage({ params, searchParams }: PageProp
           canDelete={canDelete(user.role, user.id, d.createdBy.id)}
           edit={{
             initial: {
-              updatedAt: d.updatedAt, productName: d.product.name, categoryId: d.category.id, articleTitle: d.article.title ?? "",
+              updatedAt: d.updatedAt, productName: d.product.name, categoryId: d.category.id, articleTitle: d.article.title ?? "", articleType: d.article.articleType,
               media: d.media, startDate: d.startDate, endDate: d.endDate, targetCpa: d.targetCpa,
               judge: d.judgeManual?.value === "hit" || d.judgeManual?.value === "fair" || d.judgeManual?.value === "miss" ? d.judgeManual.value : "auto",
               judgeReason: d.judgeManual?.reason ?? "",

@@ -20,7 +20,7 @@ const MEDIA_LOCKED_SOURCES = new Set(["sb", "dpro"]);
 export async function editCombination(user: CurrentUser, id: string, input: CombinationEdit): Promise<void> {
   const client = getRawClient();
   const row = (await client.execute({
-    sql: `SELECT c.*, p.name pname, p.category_id pcat, a.title atitle, a.final_lp_url afinal, cr.main_copy cmain FROM combinations c
+    sql: `SELECT c.*, p.name pname, p.category_id pcat, a.title atitle, a.article_type atype, a.final_lp_url afinal, cr.main_copy cmain FROM combinations c
           JOIN products p ON p.id = c.product_id JOIN articles a ON a.id = c.article_id JOIN creatives cr ON cr.id = c.creative_id WHERE c.id = ?`,
     args: [id],
   })).rows[0];
@@ -49,13 +49,14 @@ export async function editCombination(user: CurrentUser, id: string, input: Comb
   const before = {
     productName: str(row.pname), categoryId: str(row.pcat), articleTitle: str(row.atitle), media: str(row.media),
     startDate: str(row.start_date), endDate: str(row.end_date), targetCpa: row.target_cpa === null ? null : Number(row.target_cpa), judgeManual: current.judge,
-    mainCopy: str(row.cmain), finalLpUrl: str(row.afinal),
+    mainCopy: str(row.cmain), finalLpUrl: str(row.afinal), articleType: str(row.atype),
   };
   const after = {
     productName: input.productName, categoryId: input.categoryId, articleTitle: input.articleTitle || null, media: input.media,
     startDate: input.startDate, endDate: input.endDate, targetCpa: input.targetCpa, judgeManual: manual.judge,
     mainCopy: input.mainCopy === undefined ? str(row.cmain) : input.mainCopy || null,
     finalLpUrl: input.finalLpUrl === undefined ? str(row.afinal) : input.finalLpUrl || null,
+    articleType: input.articleType === undefined ? str(row.atype) : input.articleType,
     ...(input.product ? { product: input.product } : {}),
     ...(input.metrics ? { metrics: input.metrics } : {}),
   };
@@ -79,8 +80,8 @@ export async function editCombination(user: CurrentUser, id: string, input: Comb
       });
     }
     await tx.execute({
-      sql: "UPDATE articles SET title = ?, final_lp_url = CASE WHEN ? THEN ? ELSE final_lp_url END, updated_at = ? WHERE id = ?",
-      args: [after.articleTitle, input.finalLpUrl === undefined ? 0 : 1, input.finalLpUrl || null, now, String(row.article_id)],
+      sql: "UPDATE articles SET title = ?, final_lp_url = CASE WHEN ? THEN ? ELSE final_lp_url END, article_type = ?, updated_at = ? WHERE id = ?",
+      args: [after.articleTitle, input.finalLpUrl === undefined ? 0 : 1, input.finalLpUrl || null, after.articleType, now, String(row.article_id)],
     });
     if (input.mainCopy !== undefined) {
       await tx.execute({ sql: "UPDATE creatives SET main_copy = ?, updated_at = ? WHERE id = ?", args: [input.mainCopy || null, now, String(row.creative_id)] });

@@ -106,6 +106,8 @@ export function DetailActions({ id, canEdit, canDelete, edit }: DetailActionsPro
                 toast.info("削除しました（30日間は復元できます）");
                 // Leave the page without refreshing it first: the deleted record would render as 404.
                 router.replace("/");
+                // Drop the cached gallery so the deleted case is gone there (client cache keeps pages for a while).
+                router.refresh();
               } catch (err) {
                 toast.error(errorMessage(err));
                 setBusy(false);

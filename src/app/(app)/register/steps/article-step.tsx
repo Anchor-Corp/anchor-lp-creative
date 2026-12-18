@@ -1,7 +1,7 @@
 "use client";
 // STEP3 記事LP (Figma 5-3). Blocks are split by AI after the final 登録する (they can also be typed here).
 import { useEffect, useRef, useState } from "react";
-import { ARTICLE_BLOCK_TYPES, blockLabel } from "@/lib/domain/constants";
+import { ARTICLE_BLOCK_TYPES, ARTICLE_TYPES, blockLabel } from "@/lib/domain/constants";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/components/client";
 import { useToast } from "@/components/toast";
@@ -68,6 +68,15 @@ export function ArticleStep({ state, update, errors }: StepProps) {
       <Field label="記事タイトル">
         <Input value={a.title} maxLength={300} onChange={(e) => set({ title: e.target.value })} placeholder="40代からの乾燥対策" />
       </Field>
+
+      {a.existingId ? null : (
+        <Field label="記事の種類" hint="ギャラリーの「記事種類」で絞り込めます。あとから編集でも変えられます">
+          <Select value={a.articleType} onChange={(e) => set({ articleType: e.target.value as FormState["article"]["articleType"] })} className="md:w-64">
+            <option value="">未設定</option>
+            {ARTICLE_TYPES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+          </Select>
+        </Field>
+      )}
 
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
         <ScreenshotPanel state={state} set={set} />

@@ -2,6 +2,8 @@ import { AppHeader } from "@/components/app-header";
 import { ToastProvider } from "@/components/toast";
 import { ConfirmProvider } from "@/components/confirm";
 import { AnalysisRunnerProvider } from "@/components/analysis-runner";
+import { NavigationTracker } from "@/components/back-link";
+import { Suspense } from "react";
 import { getCurrentUser } from "@/server/auth";
 import { countOpenCandidates } from "@/server/services/candidates";
 import { ApiError } from "@/server/http";
@@ -29,6 +31,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <ToastProvider>
       <ConfirmProvider>
         <AnalysisRunnerProvider>
+          <Suspense fallback={null}>
+            <NavigationTracker />
+          </Suspense>
           <AppHeader user={user} pending={pending} />
           <main className="flex-1 w-full">{children}</main>
         </AnalysisRunnerProvider>

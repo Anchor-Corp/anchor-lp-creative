@@ -3,6 +3,7 @@ import { z } from "zod";
 import { lpPreviewSchema } from "./lp-preview";
 import { videoAnalysisSchema } from "./video-analysis";
 import { extraVideosSchema, videoSpendSchema } from "./combination-videos";
+import { ARTICLE_TYPE_CODES } from "./constants";
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日付の形式が正しくありません");
 const nonNegInt = z.coerce.number().int("整数で入力してください").min(0, "0以上の整数で入力してください");
@@ -57,6 +58,7 @@ export const articleStepSchema = z.object({
   url: httpsUrl,
   finalLpUrl: z.union([httpsUrl, z.literal("")]).optional(),
   title: z.string().max(300).optional(),
+  articleType: z.enum(ARTICLE_TYPE_CODES).optional(),
   bodyText: z.string().max(200_000).optional(),
   blocks: z.array(z.object({ type: z.string(), heading: z.string().max(200), summary: z.string().max(1000).default("") })).default([]),
   screenshotKey: z.string().optional(),

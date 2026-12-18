@@ -47,6 +47,20 @@ export const METRIC_UNIT: Record<MetricKey, "yen" | "pct" | "count"> = {
   oar: "pct",
 };
 
+/** 記事の種類（手動で設定する。未設定はnull）。 */
+export const ARTICLE_TYPES = [
+  { code: "normal", label: "通常記事" },
+  { code: "manga", label: "漫画記事" },
+  { code: "survey", label: "アンケート記事" },
+  { code: "design", label: "デザイン記事" },
+] as const;
+export type ArticleType = (typeof ARTICLE_TYPES)[number]["code"];
+export const ARTICLE_TYPE_CODES = ARTICLE_TYPES.map((t) => t.code) as [ArticleType, ...ArticleType[]];
+
+export function articleTypeLabel(code: string): string {
+  return ARTICLE_TYPES.find((t) => t.code === code)?.label ?? code;
+}
+
 /** 記事構成ブロックの種類 (要件定義書の記事構成ブロック) */
 export const ARTICLE_BLOCK_TYPES = [
   { code: "fv", label: "ファーストビュー" },

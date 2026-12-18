@@ -4,6 +4,7 @@ import { int, pct, yen } from "@/lib/format";
 import { JudgeBadge, MarketJudgeBadge, MediaBadge, SourceBadge } from "./ui";
 import { DriveThumb } from "./drive-embed";
 import { youtubeIdFromUrl } from "@/lib/domain/dpro-items";
+import { articleTypeLabel } from "@/lib/domain/constants";
 
 function Thumb({ src, label, dashed, driveUrl, fitWidth }: { src: string | null; label: string; dashed?: boolean; driveUrl?: string | null; fitWidth?: boolean }) {
   return (
@@ -53,6 +54,7 @@ export function GalleryCard({ row }: { row: CardRow }) {
         <SourceBadge origin={row.origin} long />
         {row.origin === "market" ? <MarketJudgeBadge /> : <JudgeBadge judge={row.judge} manual={row.judgeManual} />}
         <MediaBadge media={row.media} />
+        {row.articleType ? <span className="text-xs font-bold px-1.5 py-0.5 border border-line-2 bg-canvas">{articleTypeLabel(row.articleType)}</span> : null}
         {row.analysis === "analyzing" ? <span className="inline-flex items-center gap-1 text-xs font-bold px-1.5 py-0.5 bg-orange-tint border border-orange" role="status"><span className="inline-block size-2 rounded-full bg-orange animate-pulse" aria-hidden />AI分析中</span> : null}
         {row.analysis === "failed" ? <span className="text-xs font-bold px-1.5 py-0.5 border border-red text-red">AI分析できませんでした</span> : null}
       </div>

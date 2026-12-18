@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ZodError } from "zod";
 import { requireUser } from "@/server/auth";
 import { categoryTree, listCombinations, parseListQuery, type ListQuery } from "@/server/services/combination-list";
-import { listTags } from "@/server/services/admin";
 import { GalleryFilters } from "./gallery-filters";
 import { GalleryGrid } from "./gallery-grid";
 import { EmptyState } from "@/components/ui";
@@ -35,16 +34,12 @@ export default async function GalleryPage({ searchParams }: PageProps<"/">) {
     );
   }
 
-  const [tree, list, tagData] = await Promise.all([categoryTree(query), listCombinations(query), listTags()]);
+  const [tree, list] = await Promise.all([categoryTree(query), listCombinations(query)]);
   const allChildren = tree.flatMap((p) => p.children.map((c) => ({ ...c, parent: p })));
   const selectedChild = allChildren.find((c) => c.id === query.category);
   const selectedParent = tree.find((p) => p.id === query.category) ?? selectedChild?.parent;
   const scopeName = selectedChild?.name ?? selectedParent?.name ?? "すべてのカテゴリ";
   const judgeWord = query.judge.length === 1 && query.judge[0] === "hit" ? "勝ち組み合わせ" : "組み合わせ";
-  const axisType = tagData.types.find((t) => t.code === "axis");
-  const axisTags = tagData.tags.filter((t) => t.typeId === axisType?.id && t.isActive);
-  const hookType = tagData.types.find((t) => t.code === "hook");
-  const hookTags = tagData.tags.filter((t) => t.typeId === hookType?.id && t.isActive);
 
   const catHref = (id: string | null): string => {
     const p = new URLSearchParams(params);
@@ -87,8 +82,8 @@ export default async function GalleryPage({ searchParams }: PageProps<"/">) {
             </h1>
           </div>
         </div>
-        <GalleryFilters query={query} axisTags={axisTags.map((t) => ({ id: t.id, name: t.name }))} hookTags={hookTags.map((t) => ({ id: t.id, name: t.name }))} categories={tree} />
-        <GalleryGrid key={params.toString()} initial={list} params={params.toString()} judgeFilter={query.judge} />
+        <GalleryFilters query={query} categories={tree} />
+        <GalleryGrid key={params.toString()} initial={list} params={params.toString()} />
       </div>
     </div>
   );

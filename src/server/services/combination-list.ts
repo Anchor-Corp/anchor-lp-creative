@@ -4,7 +4,7 @@ import { parseLpPreview, previewImage } from "@/lib/domain/lp-preview";
 import { z } from "zod";
 import type { InValue } from "@libsql/client";
 import { getRawClient } from "../db/client";
-import { PAGE_SIZE, SORTS, type SortCode } from "@/lib/domain/constants";
+import { ARTICLE_TYPE_CODES, PAGE_SIZE, SORTS, type ArticleType, type SortCode } from "@/lib/domain/constants";
 import { ApiError } from "../http";
 
 // GET /api/combinations query (spec ch.10). Arrays come as repeated params.
@@ -12,9 +12,10 @@ export const listQuerySchema = z
   .object({
     category: z.string().optional(),
     origin: z.enum(["all", "own", "market"]).default("all"),
-    judge: z.array(z.enum(["hit", "fair", "miss", "pending"])).default(["hit"]),
+    judge: z.array(z.enum(["hit", "fair", "miss", "pending"])).default([]),
     kind: z.array(z.enum(["video", "banner"])).default([]),
     tag: z.array(z.string()).default([]),
+    articleType: z.array(z.enum(ARTICLE_TYPE_CODES)).default([]),
     media: z.array(z.string()).default([]),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -45,7 +46,7 @@ export const listQuerySchema = z
   });
 export type ListQuery = z.infer<typeof listQuerySchema>;
 
-const ARRAY_KEYS = new Set(["judge", "kind", "tag", "media"]);
+const ARRAY_KEYS = new Set(["judge", "kind", "tag", "media", "articleType"]);
 
 /** URLSearchParams -> ListQuery (also used by the gallery page for shareable URLs). */
 export function parseListQuery(params: URLSearchParams): ListQuery {
@@ -66,6 +67,7 @@ export interface CardRow {
   extraVideos: number;
   productName: string;
   articleTitle: string | null;
+  articleType: ArticleType | null;
   judge: "hit" | "fair" | "miss" | "pending" | null;
   judgeManual: boolean;
   spend: number | null;
@@ -95,10 +97,18 @@ export interface CardRow {
  * plus the latest DPro estimate for market cases. Display totals are cumulative.
  */
 const METRICS_CTE = `
-WITH sbt AS (
-  SELECT sb_version_id, sb_creative_id, media,
-         SUM(spend) AS spend, SUM(cv) AS cv, SUM(mcv) AS mcv, SUM(pv) AS pv, SUM(click) AS click
-  FROM sb_metrics_keyed GROUP BY sb_version_id, sb_creative_id, media
+WITH sbk AS (
+  SELECT DISTINCT sb_version_id, sb_creative_id, media FROM combinations
+  WHERE metrics_source = 'sb' AND deleted_at IS NULL AND sb_version_id IS NOT NULL
+),
+-- Only the keys some combination uses (the daily table also holds every imported candidate's rows):
+-- summing the whole table on each gallery request was the main cost.
+sbt AS (
+  SELECT k.sb_version_id, k.sb_creative_id, k.media,
+         SUM(m.spend) AS spend, SUM(m.cv) AS cv, SUM(m.mcv) AS mcv, SUM(m.pv) AS pv, SUM(m.click) AS click
+  FROM sbk k JOIN sb_metrics_keyed m
+    ON m.sb_version_id = k.sb_version_id AND m.sb_creative_id = k.sb_creative_id AND m.media = k.media
+  GROUP BY k.sb_version_id, k.sb_creative_id, k.media
 ),
 mmt AS (
   SELECT combination_id, SUM(spend) AS spend, SUM(cv) AS cv, SUM(mcv) AS mcv, SUM(pv) AS pv, SUM(click) AS click
@@ -111,7 +121,7 @@ mkt AS (
 ),
 base AS (
   SELECT c.*, p.name AS product_name, p.category_id, cat.parent_id AS parent_category_id,
-         cr.kind, cr.duration_sec, (SELECT COUNT(*) FROM combination_videos cv WHERE cv.combination_id = c.id) AS extra_videos, cr.thumbnail_r2_key, cr.source_url, a.title AS article_title, a.fv_r2_key, a.screenshot_r2_key, a.preview_json, cr.analysis_status AS cr_analysis_status, a.analysis_status AS a_analysis_status, cr.updated_at AS cr_updated_at, a.updated_at AS a_updated_at,
+         cr.kind, cr.duration_sec, (SELECT COUNT(*) FROM combination_videos cv WHERE cv.combination_id = c.id) AS extra_videos, cr.thumbnail_r2_key, cr.source_url, a.title AS article_title, a.article_type, a.fv_r2_key, a.screenshot_r2_key, a.preview_json, cr.analysis_status AS cr_analysis_status, a.analysis_status AS a_analysis_status, cr.updated_at AS cr_updated_at, a.updated_at AS a_updated_at,
          COALESCE(c.judge_manual, c.judge_auto, CASE WHEN c.origin = 'market' THEN 'hit' END) AS final_judge,
          COALESCE(sbt.spend, mmt.spend) AS t_spend, COALESCE(sbt.cv, mmt.cv) AS t_cv,
          COALESCE(sbt.mcv, mmt.mcv) AS t_mcv, COALESCE(sbt.pv, mmt.pv) AS t_pv,
@@ -160,6 +170,7 @@ function buildWhere(q: ListQuery, opts: { includeCategory: boolean }): Where {
   if (q.judge.length > 0) inList("final_judge", q.judge);
   if (q.kind.length > 0) inList("kind", q.kind);
   if (q.media.length > 0) inList("media", q.media);
+  if (q.articleType.length > 0) inList("article_type", q.articleType);
   for (const tagId of q.tag) {
     clauses.push(
       "(EXISTS (SELECT 1 FROM creative_tags ct WHERE ct.creative_id = calc.creative_id AND ct.tag_id = ?) OR EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = calc.article_id AND at.tag_id = ?))",
@@ -278,6 +289,7 @@ function toCard(r: Record<string, unknown>): CardRow {
     extraVideos: Number(r.extra_videos ?? 0),
     productName: String(r.product_name),
     articleTitle: strOrNull(r.article_title),
+    articleType: strOrNull(r.article_type) as ArticleType | null,
     judge: (r.origin === "market" ? null : strOrNull(r.final_judge)) as CardRow["judge"],
     judgeManual: r.judge_manual !== null,
     spend: num(r.t_spend),
