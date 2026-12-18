@@ -2,7 +2,7 @@
 // S-03 「編集」: edits a registered combination in place: info, 手入力の実績 and judgment.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MEDIA } from "@/lib/domain/constants";
+import { ARTICLE_TYPES, MEDIA, type ArticleType } from "@/lib/domain/constants";
 import { combinationEditSchema, type CombinationEdit, type EditJudge } from "@/lib/domain/combination-edit";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/components/client";
@@ -55,6 +55,7 @@ export interface EditInitial {
   productName: string;
   categoryId: string;
   articleTitle: string;
+  articleType: ArticleType | null;
   media: string;
   startDate: string;
   endDate: string | null;
@@ -82,6 +83,8 @@ interface FormValues {
   productName: string;
   categoryId: string;
   articleTitle: string;
+  /** "" = 未設定 */
+  articleType: ArticleType | "";
   media: string;
   startDate: string;
   endDate: string;
@@ -105,6 +108,7 @@ function toForm(i: EditInitial): FormValues {
   return {
     ...i,
     endDate: i.endDate ?? "",
+    articleType: i.articleType ?? "",
     targetCpa: asText(i.targetCpa),
     metrics: i.metrics ? (Object.fromEntries(METRIC_FIELDS.map((f) => [f.key, asText(i.metrics?.[f.key] ?? null)])) as Record<keyof EditMetrics, string>) : null,
   };
@@ -115,6 +119,7 @@ function toInput(v: FormValues, updatedAt: string): unknown {
     ...v,
     updatedAt,
     endDate: v.endDate || null,
+    articleType: v.articleType || null,
     targetCpa: asNumber(v.targetCpa),
     metrics: v.metrics ? Object.fromEntries(METRIC_FIELDS.map((f) => [f.key, asNumber(v.metrics?.[f.key] ?? "")])) : undefined,
   };
@@ -183,6 +188,12 @@ export function EditPanel({ id, initial, categories, mediaLocked, market, onClos
       </Field>
       <Field label="記事タイトル" error={errors.articleTitle}>
         <Input value={v.articleTitle} onChange={(e) => set({ articleTitle: e.target.value })} invalid={Boolean(errors.articleTitle)} />
+      </Field>
+      <Field label="記事の種類" error={errors.articleType} hint="ギャラリーの「記事種類」で絞り込めます">
+        <Select value={v.articleType} onChange={(e) => set({ articleType: e.target.value as ArticleType | "" })}>
+          <option value="">未設定</option>
+          {ARTICLE_TYPES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+        </Select>
       </Field>
       <Field label="商品LPのURL" error={errors.finalLpUrl} hint="https:// で始まるURL。空欄にすると未設定に戻ります">
         <Input value={v.finalLpUrl} onChange={(e) => set({ finalLpUrl: e.target.value })} placeholder="https://" invalid={Boolean(errors.finalLpUrl)} />

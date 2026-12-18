@@ -141,6 +141,7 @@ export const articles = sqliteTable("articles", {
   sbPageId: text("sb_page_id"),
   sbVersionId: text("sb_version_id"),
   previewJson: text("preview_json"),
+  articleType: text("article_type", { enum: ["normal", "manga", "survey", "design"] }),
   analysisStatus: text("analysis_status", { enum: ["analyzing", "failed"] }),
   capturedAt: text("captured_at"),
   createdBy: text("created_by").notNull(),

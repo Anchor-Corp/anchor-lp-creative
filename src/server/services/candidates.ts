@@ -94,27 +94,31 @@ export async function listSbCandidates(filter: SbCandidateFilter): Promise<{ ite
   const where = clauses.join(" AND ");
   const order = filter.sort === "spend_asc" ? "COALESCE(t.spend, 0) ASC, sc.first_seen_at DESC" : filter.sort === "spend_desc" ? "COALESCE(t.spend, 0) DESC, sc.first_seen_at DESC" : SB_CANDIDATE_ORDER;
   const limit = Math.max(1, Math.min(filter.limit ?? SB_CANDIDATES_PAGE_SIZE, 1000));
-  const count = await getRawClient().execute({
-    sql: `SELECT COUNT(*) n FROM sb_candidates sc LEFT JOIN sb_versions v ON v.id = sc.sb_version_id LEFT JOIN sb_pages sp ON sp.id = v.page_id LEFT JOIN sb_creatives cr ON cr.id = sc.sb_creative_id WHERE ${where}`,
-    args,
-  });
-  const res = await getRawClient().execute({
-    sql: `SELECT sc.*, v.page_id, v.name vname, v.url vurl, v.preview_json vpreview, sp.name pname, cr.name cname,
+  const from = "sb_candidates sc LEFT JOIN sb_versions v ON v.id = sc.sb_version_id LEFT JOIN sb_pages sp ON sp.id = v.page_id LEFT JOIN sb_creatives cr ON cr.id = sc.sb_creative_id";
+  const countQuery = getRawClient().execute({ sql: `SELECT COUNT(*) n FROM ${from} WHERE ${where}`, args });
+  // Totals only for the candidates the filter matches (index lookups on sb_metrics_daily), instead of
+  // summing every daily row of every imported page on each request — that made this tab slow.
+  const listQuery = getRawClient().execute({
+    sql: `WITH k AS (SELECT DISTINCT sc.sb_version_id, sc.sb_creative_id, sc.media FROM ${from} WHERE ${where}),
+          t AS (
+            SELECT k.sb_version_id, k.sb_creative_id, k.media, SUM(m.spend) spend, SUM(m.cv) cv, SUM(m.mcv) mcv, COALESCE(SUM(m.pv), SUM(m.click)) base,
+                   SUM(m.fsver * m.pv) / NULLIF(SUM(CASE WHEN m.fsver IS NOT NULL THEN m.pv END), 0) fsver,
+                   SUM(m.oar * m.pv) / NULLIF(SUM(CASE WHEN m.oar IS NOT NULL THEN m.pv END), 0) oar
+            FROM k JOIN sb_metrics_keyed m ON m.sb_version_id = k.sb_version_id AND m.sb_creative_id = k.sb_creative_id AND m.media = k.media
+            GROUP BY k.sb_version_id, k.sb_creative_id, k.media
+          )
+          SELECT sc.*, v.page_id, v.name vname, v.url vurl, v.preview_json vpreview, sp.name pname, cr.name cname,
                  (SELECT COUNT(DISTINCT m.sb_creative_id) FROM sb_metrics_daily m WHERE m.sb_version_id = sc.sb_version_id AND m.media = sc.media AND m.sb_creative_id <> '*') n_params,
                  t.spend t_spend, t.cv t_cv, t.mcv t_mcv, t.base t_base, t.fsver t_fsver, t.oar t_oar
           FROM sb_candidates sc LEFT JOIN sb_versions v ON v.id = sc.sb_version_id
-          LEFT JOIN (
-            SELECT sb_version_id, sb_creative_id, media, SUM(spend) spend, SUM(cv) cv, SUM(mcv) mcv, COALESCE(SUM(pv), SUM(click)) base,
-                   SUM(fsver * pv) / NULLIF(SUM(CASE WHEN fsver IS NOT NULL THEN pv END), 0) fsver,
-                   SUM(oar * pv) / NULLIF(SUM(CASE WHEN oar IS NOT NULL THEN pv END), 0) oar
-            FROM sb_metrics_keyed GROUP BY sb_version_id, sb_creative_id, media
-          ) t ON t.sb_version_id = sc.sb_version_id AND t.sb_creative_id = sc.sb_creative_id AND t.media = sc.media
+          LEFT JOIN t ON t.sb_version_id = sc.sb_version_id AND t.sb_creative_id = sc.sb_creative_id AND t.media = sc.media
           LEFT JOIN sb_pages sp ON sp.id = v.page_id LEFT JOIN sb_creatives cr ON cr.id = sc.sb_creative_id
           WHERE ${where}
           ORDER BY ${order}
           LIMIT ?`,
-    args: [...args, limit],
+    args: [...args, ...args, limit],
   });
+  const [count, res] = await Promise.all([countQuery, listQuery]);
   const items = res.rows.map((r) => ({
     id: String(r.id), pageId: str(r.page_id), pageName: str(r.pname), versionId: String(r.sb_version_id), versionName: str(r.vname), versionUrl: str(r.vurl), versionPreview: parseLpPreview(r.vpreview), creativeId: String(r.sb_creative_id), creativeName: str(r.cname),
     parameterCount: isAllCreatives(str(r.sb_creative_id)) ? num(r.n_params) : null,

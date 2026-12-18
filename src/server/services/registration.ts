@@ -93,9 +93,9 @@ export async function register(user: CurrentUser, input: RegistrationInput): Pro
     articleId = ulid();
     analyzeArticle = a.blocks.length === 0;
     statements.push({
-      sql: `INSERT INTO articles (id, product_id, url, final_lp_url, title, screenshot_r2_key, fv_r2_key, body_text, blocks_json, sb_page_id, sb_version_id, preview_json, analysis_status, captured_at, created_by, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [articleId, productId, a.url, a.finalLpUrl || null, a.title ?? null, a.screenshotKey ?? null, a.fvKey ?? null, a.bodyText ?? null, JSON.stringify(a.blocks), a.sbPageId ?? null, a.sbVersionId ?? input.combination.sbVersionId ?? null, a.preview ? JSON.stringify(a.preview) : null, analyzeArticle ? "analyzing" : null, a.screenshotKey || a.bodyText || a.preview ? now : null, user.id, now, now],
+      sql: `INSERT INTO articles (id, product_id, url, final_lp_url, title, article_type, screenshot_r2_key, fv_r2_key, body_text, blocks_json, sb_page_id, sb_version_id, preview_json, analysis_status, captured_at, created_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [articleId, productId, a.url, a.finalLpUrl || null, a.title ?? null, a.articleType ?? null, a.screenshotKey ?? null, a.fvKey ?? null, a.bodyText ?? null, JSON.stringify(a.blocks), a.sbPageId ?? null, a.sbVersionId ?? input.combination.sbVersionId ?? null, a.preview ? JSON.stringify(a.preview) : null, analyzeArticle ? "analyzing" : null, a.screenshotKey || a.bodyText || a.preview ? now : null, user.id, now, now],
     });
     statements.push(audit("article", articleId, { url: a.url, title: a.title }));
   }

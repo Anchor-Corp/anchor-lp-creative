@@ -4,7 +4,7 @@ import type { GenerationView } from "@/server/services/generation";
 import type { Recommendation, PlaybookRef } from "@/server/services/recommendations";
 import type { GenOptions, Plan, ProductInput } from "@/lib/domain/plan";
 import { productInputSchema } from "@/lib/domain/plan";
-import { mediaLabel } from "@/lib/domain/constants";
+import { JUDGE_LABEL, mediaLabel } from "@/lib/domain/constants";
 import { yen } from "@/lib/format";
 import { Button, Checkbox, Field, Input, LegalNote, Select, Textarea } from "@/components/ui";
 import { api, errorMessage, postSse, type SseEvent } from "@/components/client";
@@ -28,6 +28,13 @@ interface PlanSlot {
 const EMPTY_PRODUCT: ProductInput = { name: "", categoryId: "", target: "", usp: "", offer: "", ngWords: "", referenceText: "" };
 const DEFAULT_OPTIONS: GenOptions = { count: 3, kind: "both", durationSec: 15, tone: "" };
 
+/** 自動で選ぶ参照事例。商材を選んだときはその商材の当たり・まずまずを最大10件（なければ上から最大10件）。 */
+function defaultPicks(items: readonly Recommendation[], forProduct: boolean): string[] {
+  if (!forProduct) return items.slice(0, 5).map((i) => i.id);
+  const good = items.filter((i) => i.origin === "market" || i.judge === "hit" || i.judge === "fair");
+  return (good.length > 0 ? good : items).slice(0, 10).map((i) => i.id);
+}
+
 export function GenerateWorkspace({ categories, refId, initial, canLink }: { categories: CategoryOption[]; refId: string | null; initial: GenerationView | null; canLink: boolean }) {
   const toast = useToast();
   const [product, setProduct] = useState<ProductInput>(initial?.input.product ?? EMPTY_PRODUCT);
@@ -38,6 +45,8 @@ export function GenerateWorkspace({ categories, refId, initial, canLink }: { cat
   const [picked, setPicked] = useState<Set<string>>(new Set(initial?.refs.map((r) => r.combinationId) ?? []));
   const [autoPicked, setAutoPicked] = useState<Set<string>>(new Set());
   const [loadingRecs, setLoadingRecs] = useState(false);
+  /** 参照候補が「選んだ商材の事例だけ」か（商材を呼び出したとき）。 */
+  const [recsForProduct, setRecsForProduct] = useState(false);
   const [generationId, setGenerationId] = useState<string | null>(initial?.id ?? null);
   const [versionNo, setVersionNo] = useState<number | null>(initial?.versions.at(-1)?.versionNo ?? null);
   const [slots, setSlots] = useState<PlanSlot[]>(
@@ -82,10 +91,12 @@ export function GenerateWorkspace({ categories, refId, initial, canLink }: { cat
       }
       setRecs(items);
       setPlaybooks(res.playbooks);
-      const top = new Set(items.slice(0, 5).map((i) => i.id));
+      const auto = defaultPicks(items, Boolean(parsed.data.productId));
+      const top = new Set(auto);
       if (refId) top.add(refId);
       setPicked(top);
-      setAutoPicked(new Set(items.slice(0, 5).map((i) => i.id)));
+      setAutoPicked(new Set(auto));
+      setRecsForProduct(Boolean(parsed.data.productId));
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -247,6 +258,7 @@ export function GenerateWorkspace({ categories, refId, initial, canLink }: { cat
                         set({ productId: h.id, name: h.name, categoryId: h.categoryId, target: h.target || product.target, usp: h.usp ?? product.usp, offer: h.offer ?? product.offer });
                         setProductQuery("");
                         setPickedName(h.name);
+                        if (h.id !== product.productId) { setRecs(null); setPicked(new Set()); setAutoPicked(new Set()); }
                         setProductOpen(false);
                       }}
                     >
@@ -274,19 +286,19 @@ export function GenerateWorkspace({ categories, refId, initial, canLink }: { cat
         <Field label="価格・オファー"><Input value={product.offer} onChange={(e) => set({ offer: e.target.value })} placeholder="初回980円・定期縛りなし" /></Field>
         <Field label="使えない表現"><Textarea value={product.ngWords} onChange={(e) => set({ ngWords: e.target.value })} rows={2} placeholder="「痩せる」「治る」など効能をうたう表現" /></Field>
         <Field label="参考資料（テキスト）" hint="商品資料などの本文を貼り付け"><Textarea value={product.referenceText} onChange={(e) => set({ referenceText: e.target.value })} rows={2} /></Field>
-        <Button onClick={() => void findRecs()} disabled={loadingRecs}>{loadingRecs ? "探しています…" : "似た当たり事例を探す"}</Button>
+        <Button onClick={() => void findRecs()} disabled={loadingRecs}>{loadingRecs ? "探しています…" : product.productId ? "この商材の事例を読み込む" : "似た当たり事例を探す"}</Button>
       </section>
 
       {/* 2. 参照するもの */}
       <section className="bg-white border border-line p-5 w-full xl:w-[340px] shrink-0 flex flex-col gap-3.5">
         <h2 className="text-base font-bold">2. 参照するもの</h2>
         {recs === null ? (
-          <p className="text-sm text-ink-3">{initial ? `この生成で参照した事例：${initial.refs.length}件` : "商材情報を入れて「似た当たり事例を探す」を押してください"}</p>
+          <p className="text-sm text-ink-3">{initial ? `この生成で参照した事例：${initial.refs.length}件` : product.productId ? "「この商材の事例を読み込む」を押してください" : "商材情報を入れて「似た当たり事例を探す」を押してください"}</p>
         ) : (
           <>
-            <p className="text-xs text-ink-3">似た当たり事例（おすすめ順・{picked.size}件選択中／1〜10件）</p>
+            <p className="text-xs text-ink-3">{recsForProduct ? `選んだ商材の事例だけを参照します（判定の良い順・${picked.size}件選択中／1〜10件）` : `似た当たり事例（おすすめ順・${picked.size}件選択中／1〜10件）`}</p>
             <div className="flex flex-col gap-2.5 max-h-[520px] overflow-auto">
-              {recs.length === 0 ? <p className="text-sm text-ink-3">似た当たり事例が見つかりませんでした</p> : null}
+              {recs.length === 0 ? <p className="text-sm text-ink-3">{recsForProduct ? "この商材の事例はまだありません" : "似た当たり事例が見つかりませんでした"}</p> : null}
               {recs.map((r) => {
                 const on = picked.has(r.id);
                 return (
@@ -295,7 +307,7 @@ export function GenerateWorkspace({ categories, refId, initial, canLink }: { cat
                     <div className="min-w-0">
                       <a href={`/combinations/${r.id}`} target="_blank" rel="noreferrer" className="text-sm font-bold leading-snug hover:underline">{r.title}</a>
                       <p className="text-[11px] text-ink-3 mt-1">
-                        {r.origin === "own" ? `自社実績・CPA ${yen(r.cpa)}` : `市場事例・推定消化額 ${yen(r.estSpend)}${r.deliveryDays ? `・配信${r.deliveryDays}日` : ""}`}・{mediaLabel(r.media)}
+                        {r.origin === "own" ? `自社実績${r.judge ? `・${JUDGE_LABEL[r.judge]}` : ""}・CPA ${yen(r.cpa)}` : `市場事例・推定消化額 ${yen(r.estSpend)}${r.deliveryDays ? `・配信${r.deliveryDays}日` : ""}`}・{mediaLabel(r.media)}
                       </p>
                       <p className="text-[11px] text-ink-4 mt-0.5">{r.reason}</p>
                     </div>

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui";
 import { api, errorMessage } from "@/components/client";
 
 /** Loads the next 24 when the bottom comes into view (spec S-01 読み込み). */
-export function GalleryGrid({ initial, params, judgeFilter }: { initial: ListResult; params: string; judgeFilter: string[] }) {
+export function GalleryGrid({ initial, params }: { initial: ListResult; params: string }) {
   const [items, setItems] = useState<CardRow[]>(initial.items);
   const [cursor, setCursor] = useState<string | null>(initial.nextCursor);
   // router.refresh() (e.g. when an AI analysis finishes) hands us a fresh first page: show it.
@@ -44,11 +44,8 @@ export function GalleryGrid({ initial, params, judgeFilter }: { initial: ListRes
   }, [cursor, loading, params]);
 
   if (items.length === 0) {
-    const onlyHit = judgeFilter.length === 1 && judgeFilter[0] === "hit";
     return (
-      <EmptyState title={onlyHit ? "この条件に合う当たり事例はまだありません" : "この条件に合う事例はまだありません"}>
-        {onlyHit ? "判定を「すべて」にすると、まずまず・外れの事例も表示されます。" : "絞り込み条件を減らすか、事例を登録してください。"}
-      </EmptyState>
+      <EmptyState title="この条件に合う事例はまだありません">絞り込み条件を減らすか、事例を登録してください。</EmptyState>
     );
   }
 

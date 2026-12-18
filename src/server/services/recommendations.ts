@@ -30,6 +30,47 @@ export function queryText(p: ProductInput): string {
   return [p.name, p.target, p.usp, p.offer, p.referenceText.slice(0, 2000)].filter(Boolean).join("\n");
 }
 
+const JUDGE_ORDER: Record<string, number> = { hit: 0, fair: 1, pending: 2, miss: 3 };
+
+/**
+ * 登録済みの商材を選んだときは、その商材自身の事例だけを参照材料にする（他商材の事例を混ぜない）。
+ * 判定の良い順（当たり→まずまず→保留→外れ）、同じ判定ならCPAの低い順。外れも対比の材料として残す。
+ */
+export async function productRefs(productId: string, limit = 50): Promise<Recommendation[]> {
+  const res = await getRawClient().execute({
+    sql: `SELECT c.id, c.origin, c.media, p.name pname, a.title,
+                 COALESCE(c.judge_manual, c.judge_auto, CASE WHEN c.origin = 'market' THEN 'hit' END) judge,
+                 (SELECT SUM(spend) * 1.0 / NULLIF(SUM(cv), 0) FROM sb_metrics_keyed s WHERE s.sb_version_id = c.sb_version_id AND s.sb_creative_id = c.sb_creative_id AND s.media = c.media) sb_cpa,
+                 (SELECT SUM(spend) * 1.0 / NULLIF(SUM(cv), 0) FROM manual_metrics mm WHERE mm.combination_id = c.id) mm_cpa,
+                 (SELECT est_spend FROM market_metrics WHERE combination_id = c.id ORDER BY snapshot_date DESC LIMIT 1) est_spend,
+                 (SELECT delivery_days FROM market_metrics WHERE combination_id = c.id ORDER BY snapshot_date DESC LIMIT 1) delivery_days
+          FROM combinations c JOIN products p ON p.id = c.product_id JOIN articles a ON a.id = c.article_id
+          WHERE c.deleted_at IS NULL AND c.product_id = ?`,
+    args: [productId],
+  });
+  const items = res.rows.map((row) => {
+    const origin = row.origin as "own" | "market";
+    const judge = (row.judge as JudgeResult | null) ?? null;
+    const cpa = row.sb_cpa !== null ? Number(row.sb_cpa) : row.mm_cpa !== null ? Number(row.mm_cpa) : null;
+    return {
+      id: String(row.id),
+      score: 1,
+      reason: "選んだ商材の事例",
+      origin,
+      title: `${String(row.pname)} × 記事「${String(row.title ?? "")}」`,
+      media: String(row.media),
+      judge: origin === "market" ? null : judge,
+      cpa,
+      estSpend: row.est_spend !== null ? Number(row.est_spend) : null,
+      deliveryDays: row.delivery_days !== null ? Number(row.delivery_days) : null,
+    } satisfies Recommendation;
+  });
+  const order = (r: Recommendation): number => (r.origin === "market" ? JUDGE_ORDER.hit : JUDGE_ORDER[r.judge ?? "pending"] ?? 2);
+  return [...items]
+    .sort((a, b) => order(a) - order(b) || (a.cpa ?? Infinity) - (b.cpa ?? Infinity))
+    .slice(0, limit);
+}
+
 /** Spec 9-2: vector top-100 → drop deleted/pending/miss → backfill same parent → score → top 20. */
 export async function recommend(p: ProductInput, weights?: RecWeights, limit = 20): Promise<Recommendation[]> {
   const client = getRawClient();

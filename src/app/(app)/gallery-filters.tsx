@@ -2,13 +2,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ListQuery, CategoryNode } from "@/server/services/combination-list";
-import { JUDGE_LABEL, MEDIA, SORTS } from "@/lib/domain/constants";
+import { ARTICLE_TYPES, MEDIA, SORTS, articleTypeLabel } from "@/lib/domain/constants";
 import { Button, Checkbox, Input, Pill, Select } from "@/components/ui";
-
-interface Option {
-  id: string;
-  name: string;
-}
 
 function Popover({ label, active, children }: { label: string; active?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +28,7 @@ function Popover({ label, active, children }: { label: string; active?: boolean;
 
 const ORIGIN_LABEL = { all: "すべて", own: "自社実績", market: "市場事例" } as const;
 
-export function GalleryFilters({ query, axisTags, hookTags, categories }: { query: ListQuery; axisTags: Option[]; hookTags: Option[]; categories: CategoryNode[] }) {
+export function GalleryFilters({ query, categories }: { query: ListQuery; categories: CategoryNode[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -51,9 +46,8 @@ export function GalleryFilters({ query, axisTags, hookTags, categories }: { quer
     });
   const toggle = (list: readonly string[], v: string): string[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  const judgeSummary = query.judge.length === 0 || query.judge.length === 4 ? "すべて" : query.judge.length === 1 && query.judge[0] === "hit" ? "当たりのみ" : query.judge.map((j) => JUDGE_LABEL[j]).join("・");
   const kindSummary = query.kind.length === 1 ? (query.kind[0] === "video" ? "動画" : "バナー") : "動画・バナー";
-  const selectedTags = [...axisTags, ...hookTags].filter((t) => query.tag.includes(t.id));
+  const articleTypeSummary = query.articleType.length === 0 ? "すべて" : query.articleType.map(articleTypeLabel).join("・");
 
   return (
     <div className="flex flex-col gap-3">
@@ -85,17 +79,6 @@ export function GalleryFilters({ query, axisTags, hookTags, categories }: { quer
           )}
         </Popover>
 
-        <Popover label={`判定：${judgeSummary}`}>
-          {() => (
-            <div className="flex flex-col gap-2.5">
-              {(["hit", "fair", "miss", "pending"] as const).map((j) => (
-                <Checkbox key={j} checked={query.judge.includes(j)} label={JUDGE_LABEL[j]} onChange={() => setList("judge", toggle(query.judge, j))} />
-              ))}
-              <p className="text-xs text-ink-4">市場事例は「当たり推定」として当たりに含まれます</p>
-            </div>
-          )}
-        </Popover>
-
         <Popover label={`種別：${kindSummary}`}>
           {() => (
             <div className="flex flex-col gap-2.5">
@@ -110,21 +93,11 @@ export function GalleryFilters({ query, axisTags, hookTags, categories }: { quer
           )}
         </Popover>
 
-        <Popover label="訴求軸" active={axisTags.some((t) => query.tag.includes(t.id))}>
+        <Popover label={`記事種類：${articleTypeSummary}`} active={query.articleType.length > 0}>
           {() => (
-            <div className="flex flex-col gap-2.5 max-h-72 overflow-auto">
-              {axisTags.map((t) => (
-                <Checkbox key={t.id} checked={query.tag.includes(t.id)} label={t.name} onChange={() => setList("tag", toggle(query.tag, t.id))} />
-              ))}
-            </div>
-          )}
-        </Popover>
-
-        <Popover label="フック種別" active={hookTags.some((t) => query.tag.includes(t.id))}>
-          {() => (
-            <div className="flex flex-col gap-2.5 max-h-72 overflow-auto">
-              {hookTags.map((t) => (
-                <Checkbox key={t.id} checked={query.tag.includes(t.id)} label={t.name} onChange={() => setList("tag", toggle(query.tag, t.id))} />
+            <div className="flex flex-col gap-2.5">
+              {ARTICLE_TYPES.map((t) => (
+                <Checkbox key={t.code} checked={query.articleType.includes(t.code)} label={t.label} onChange={() => setList("articleType", toggle(query.articleType, t.code))} />
               ))}
             </div>
           )}
@@ -155,18 +128,11 @@ export function GalleryFilters({ query, axisTags, hookTags, categories }: { quer
         </div>
       </div>
 
-      {query.q || selectedTags.length > 0 ? (
+      {query.q ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          {query.q ? (
-            <button type="button" className="bg-white border border-line-2 px-3 h-8" onClick={() => update((p) => p.delete("q"))}>
-              キーワード：{query.q} ×
-            </button>
-          ) : null}
-          {selectedTags.map((t) => (
-            <button key={t.id} type="button" className="bg-white border border-line-2 px-3 h-8" onClick={() => setList("tag", query.tag.filter((x) => x !== t.id))}>
-              #{t.name} ×
-            </button>
-          ))}
+          <button type="button" className="bg-white border border-line-2 px-3 h-8" onClick={() => update((p) => p.delete("q"))}>
+            キーワード：{query.q} ×
+          </button>
         </div>
       ) : null}
     </div>

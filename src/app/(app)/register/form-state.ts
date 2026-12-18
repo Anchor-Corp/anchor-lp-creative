@@ -3,6 +3,7 @@ import { extraVideosSchema } from "@/lib/domain/combination-videos";
 import { STEP_SCHEMAS, type RegistrationInput, type StepKey } from "@/lib/domain/registration";
 import type { LpPreview } from "@/lib/domain/lp-preview";
 import type { VideoAnalysis } from "@/lib/domain/video-analysis";
+import type { ArticleType } from "@/lib/domain/constants";
 
 export interface ScriptRow {
   from: string;
@@ -90,6 +91,8 @@ export interface FormState {
     url: string;
     finalLpUrl: string;
     title: string;
+    /** 記事の種類。"" = 未設定 */
+    articleType: ArticleType | "";
     bodyText: string;
     blocks: BlockRow[];
     screenshotKey: string;
@@ -120,7 +123,7 @@ export function emptyState(): FormState {
     product: { mode: "existing", id: "", label: "", categoryIdOfExisting: "", existingInfo: null, name: "", clientName: "", categoryId: "", targetGender: "", targetAge: "", targetPain: "", priceRange: "", offer: "", usp: "" },
     creative: { existingId: "", kind: "video", r2Key: "", fileName: "", fileSha256: "", thumbnailKey: "", sourceUrl: "", durationSec: "", width: "", height: "", mainCopy: "", spend: "", script: [], sbCreativeId: "", analysis: null },
     extraVideos: [],
-    article: { source: "url", existingId: "", url: "", finalLpUrl: "", title: "", bodyText: "", blocks: [], screenshotKey: "", sbPageId: "", sbPageName: "", sbVersionId: "", sbVersionName: "", preview: null },
+    article: { source: "url", existingId: "", url: "", finalLpUrl: "", title: "", articleType: "", bodyText: "", blocks: [], screenshotKey: "", sbPageId: "", sbPageName: "", sbVersionId: "", sbVersionName: "", preview: null },
     combination: {
       media: "", startDate: "", endDate: "", metricsSource: "manual", sbCreativeId: "",
       manual: { spend: "", imp: "", click: "", pv: "", cv: "", mcv: "", fsver: "", oar: "" },
@@ -172,7 +175,7 @@ export function stepPayload(s: FormState, step: StepKey): unknown {
     case "article": {
       const a = s.article;
       return {
-        existingId: opt(a.existingId), url: a.url.trim(), finalLpUrl: a.finalLpUrl.trim(), title: opt(a.title), bodyText: opt(a.bodyText),
+        existingId: opt(a.existingId), url: a.url.trim(), finalLpUrl: a.finalLpUrl.trim(), title: opt(a.title), articleType: a.articleType || undefined, bodyText: opt(a.bodyText),
         blocks: a.blocks.filter((b) => b.heading.trim()), screenshotKey: opt(a.screenshotKey), fvKey: opt(a.screenshotKey),
         // Linked from either source: picked in 「Squad beyondから選ぶ」, or matched from the URL / name.
         sbPageId: opt(a.sbPageId), sbVersionId: opt(a.sbVersionId),

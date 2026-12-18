@@ -7,6 +7,9 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
+  // 一度見た画面（ギャラリー・詳細）は30秒間クライアントのキャッシュを再利用し、
+  // リンクで行き来するたびにDBの重い集計を走らせない。保存後は router.refresh() でキャッシュを捨てる。
+  experimental: { staleTimes: { dynamic: 30 } },
   serverExternalPackages: ["@libsql/client"],
   turbopack: {
     rules: {

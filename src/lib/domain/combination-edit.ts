@@ -1,6 +1,6 @@
 // S-03 「編集」: what a registered combination's detail page lets people change.
 import { z } from "zod";
-import { MEDIA } from "./constants";
+import { ARTICLE_TYPE_CODES, MEDIA } from "./constants";
 import { httpsUrl, judgeReasonSchema } from "./registration";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日付の形式が正しくありません");
@@ -44,6 +44,8 @@ export const combinationEditSchema = z
     productName: z.string().trim().min(1, "商材名を入れてください").max(100, "商材名は100文字以内にしてください"),
     categoryId: z.string().min(1, "業種カテゴリを選んでください"),
     articleTitle: z.string().trim().max(200, "記事タイトルは200文字以内にしてください"),
+    /** 記事の種類。null = 未設定、省略 = 変更しない。 */
+    articleType: z.enum(ARTICLE_TYPE_CODES, { message: "記事の種類を選んでください" }).nullable().optional(),
     media: z.enum(MEDIA.map((m) => m.code) as [string, ...string[]], { message: "媒体を選んでください" }),
     startDate: isoDate,
     endDate: isoDate.nullable(),

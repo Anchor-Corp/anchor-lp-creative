@@ -160,6 +160,8 @@ export function RegisterWizard({ categories, tagTypes, tags, candidateId, draftI
         });
       }
       router.push(`/combinations/${res.combinationId}?registered=1`);
+      // Drop cached pages (gallery etc.) so the new case shows up there.
+      router.refresh();
     } catch (err) {
       if (err instanceof ClientApiError) {
         setServerErrors(err.fieldErrors());
