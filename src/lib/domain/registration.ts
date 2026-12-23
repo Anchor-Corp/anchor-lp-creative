@@ -101,9 +101,8 @@ export const combinationStepSchema = z
   .refine((c) => c.metricsSource !== "sb" || (c.sbVersionId && c.sbCreativeId), { message: "Squad beyondのVersionとクリエイティブを選んでください", path: ["sbVersionId"] })
   .refine((c) => c.metricsSource !== "manual" || c.manual, { message: "実績を入力してください", path: ["manual"] });
 
-export const tagsStepSchema = z.object({
-  tagIds: z.array(z.string()).default([]),
-  aiTagIds: z.array(z.string()).default([]),
+/** 勝因メモの手順。キーは保存済みの下書きと合わせて "tags" のまま。 */
+export const memoStepSchema = z.object({
   winMemo: z.string().max(2000, "勝因メモは2,000文字以内にしてください").default(""),
   nextMemo: z.string().max(2000).default(""),
 });
@@ -117,7 +116,7 @@ export const registrationSchema = z.object({
   extraVideos: extraVideosSchema,
   article: articleStepSchema,
   combination: combinationStepSchema,
-  tags: tagsStepSchema,
+  tags: memoStepSchema,
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
@@ -128,7 +127,7 @@ export const STEP_LABEL: Record<StepKey, string> = {
   creative: "クリエイティブ",
   article: "記事LP",
   combination: "組み合わせと実績",
-  tags: "タグと勝因メモ",
+  tags: "勝因メモ",
 };
 
 export const STEP_SCHEMAS = {
@@ -136,5 +135,5 @@ export const STEP_SCHEMAS = {
   creative: creativeStepSchema,
   article: articleStepSchema,
   combination: combinationStepSchema,
-  tags: tagsStepSchema,
+  tags: memoStepSchema,
 } as const;

@@ -49,7 +49,6 @@ export function ImportList({ items, categories }: { items: DproCandidate[]; cate
               <p className="text-xs text-ink-3 mt-1">
                 広告主：{c.advertiser ?? "—"}　｜　{mediaLabel(c.media ?? "other")}{c.durationSec ? `・動画${Math.round(c.durationSec)}秒` : ""}
               </p>
-              <p className="text-xs text-ink-3 mt-1">AIが付けたタグ：{c.tags.map((t) => `#${t}`).join(" ") || "—"}</p>
               <div className="mt-2 max-w-sm">
                 <Select
                   aria-label="業種カテゴリ"

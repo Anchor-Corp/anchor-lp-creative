@@ -1,19 +1,34 @@
 import Link from "next/link";
 import type { CardRow } from "@/server/services/combination-list";
-import { int, pct, yen } from "@/lib/format";
+import { deliveryPeriod, int, pct, yen } from "@/lib/format";
 import { JudgeBadge, MarketJudgeBadge, MediaBadge, SourceBadge } from "./ui";
 import { DriveThumb } from "./drive-embed";
 import { youtubeIdFromUrl } from "@/lib/domain/dpro-items";
 import { articleTypeLabel } from "@/lib/domain/constants";
 
-function Thumb({ src, label, dashed, driveUrl, fitWidth }: { src: string | null; label: string; dashed?: boolean; driveUrl?: string | null; fitWidth?: boolean }) {
+const THUMB_FRAME = "relative w-full overflow-hidden";
+
+function ThumbLabel({ children }: { children: string }) {
+  return <span className="absolute left-2.5 bottom-2.5 text-xs font-bold text-ink-2 bg-white/70 px-1">{children}</span>;
+}
+
+/** Top of the LP at card width: one capture, or the sliced first-view images stacked as on the page. */
+function LpThumb({ images }: { images: readonly string[] }) {
   return (
-    <div className={`relative w-full overflow-hidden ${fitWidth ? (src ? "max-h-[260px]" : "h-[260px]") : "h-[193px]"} ${dashed ? "bg-thumb-2 border border-dashed border-line-2" : "bg-thumb"}`}>
-      {src && fitWidth ? (
-        // Fit the capture to the card width and keep the top, so more of the page below the first view shows.
-        // eslint-disable-next-line @next/next/no-img-element -- private R2 files served via authenticated route
-        <img src={src} alt="" className="block w-full h-auto" loading="lazy" referrerPolicy="no-referrer" />
-      ) : src ? (
+    <div className={`${THUMB_FRAME} h-[260px] bg-thumb-2 border border-dashed border-line-2`}>
+      {images.map((src) => (
+        // eslint-disable-next-line @next/next/no-img-element -- external LP images and private R2 files
+        <img key={src} src={src} alt="" className="block w-full h-auto" loading="lazy" referrerPolicy="no-referrer" />
+      ))}
+      <ThumbLabel>記事LP</ThumbLabel>
+    </div>
+  );
+}
+
+function CreativeThumb({ src, label, driveUrl }: { src: string | null; label: string; driveUrl: string | null }) {
+  return (
+    <div className={`${THUMB_FRAME} h-[193px] bg-thumb`}>
+      {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- private R2 files served via authenticated route
         <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover object-top" loading="lazy" referrerPolicy="no-referrer" />
       ) : youtubeIdFromUrl(driveUrl) ? (
@@ -22,7 +37,7 @@ function Thumb({ src, label, dashed, driveUrl, fitWidth }: { src: string | null;
       ) : driveUrl ? (
         <DriveThumb url={driveUrl} className="absolute inset-0 w-full h-full object-cover" />
       ) : null}
-      <span className="absolute left-2.5 bottom-2.5 text-xs font-bold text-ink-2 bg-white/70 px-1">{label}</span>
+      <ThumbLabel>{label}</ThumbLabel>
     </div>
   );
 }
@@ -38,16 +53,17 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 /** Gallery card (Figma "Gallery card"); metrics per spec S-01. */
 export function GalleryCard({ row }: { row: CardRow }) {
+  const capture = row.screenshotKey ?? row.fvKey;
   const kindLabel = row.kind === "video" ? `動画${row.durationSec ? ` ${Math.round(row.durationSec)}秒` : ""}` : "バナー";
   return (
     <Link href={`/combinations/${row.id}`} className="bg-white border border-line p-4 flex flex-col gap-3.5 hover:border-ink transition-colors">
       <div className="flex gap-2 items-start">
         <div className="flex-1 min-w-0 flex flex-col gap-1.5 items-start">
-          <Thumb src={row.thumbnailKey ? `/api/files/${row.thumbnailKey}` : null} driveUrl={row.sourceUrl} label={kindLabel} />
+          <CreativeThumb src={row.thumbnailKey ? `/api/files/${row.thumbnailKey}` : null} driveUrl={row.sourceUrl} label={kindLabel} />
           {row.extraVideos > 0 ? <span className="text-xs font-bold px-1.5 py-0.5 bg-ink text-white">+{row.extraVideos}動画</span> : null}
         </div>
         <div className="flex-1 min-w-0">
-          <Thumb src={row.screenshotKey ? `/api/files/${row.screenshotKey}` : row.fvKey ? `/api/files/${row.fvKey}` : row.lpImage} label="記事LP" dashed fitWidth />
+          <LpThumb images={capture ? [`/api/files/${capture}`] : row.lpImages} />
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -61,6 +77,7 @@ export function GalleryCard({ row }: { row: CardRow }) {
       <p className="text-base font-bold leading-normal line-clamp-2">
         {row.productName} × 記事「{row.articleTitle ?? "（無題）"}」
       </p>
+      <p className="text-[13px] text-ink-3 -mt-1.5">配信期間 {deliveryPeriod(row.startDate, row.endDate)}</p>
       <div className="flex gap-2 border-t border-line-3 pt-3">
         {row.origin === "own" ? (
           <>
@@ -77,7 +94,6 @@ export function GalleryCard({ row }: { row: CardRow }) {
         )}
       </div>
       {row.origin === "market" ? <p className="text-[11px] text-ink-4 -mt-2">※ 推定値</p> : null}
-      {row.tags.length > 0 ? <p className="text-[13px] text-ink-3 truncate">{row.tags.map((t) => `#${t}`).join(" ")}</p> : null}
     </Link>
   );
 }

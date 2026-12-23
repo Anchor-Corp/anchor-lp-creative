@@ -4,12 +4,13 @@ import { requireUser } from "@/server/auth";
 import { listCategoriesAdmin } from "@/server/services/admin";
 import { ApiError } from "@/server/http";
 import { getCombinationDetail, type CombinationDetail } from "@/server/services/combination-detail";
-import { articleTypeLabel, blockLabel, JUDGE_LABEL } from "@/lib/domain/constants";
+import { articleTypeLabel, blockLabel } from "@/lib/domain/constants";
 import { can, canDelete } from "@/lib/domain/permissions";
-import { date, dateTime, int, pct, yen } from "@/lib/format";
+import { date, dateTime, deliveryPeriod, int, pct, yen } from "@/lib/format";
 import { Card, CardTitle, Chip, JudgeBadge, LinkButton, MarketJudgeBadge, MediaBadge, SourceBadge, StatTile } from "@/components/ui";
 import { DetailActions, JudgeBasisLine, MemoComposer } from "./detail-client";
 import { ArticleAnalyzeButton } from "./media-panels";
+import { WinAnalysisPanel } from "./win-analysis-panel";
 import { VideoBlock, aspect } from "./video-block";
 import { Fold } from "./fold";
 import { BackLink } from "@/components/back-link";
@@ -58,7 +59,7 @@ export default async function CombinationPage({ params, searchParams }: PageProp
             {d.origin === "market" ? <MarketJudgeBadge /> : <JudgeBadge judge={d.judge} manual={Boolean(d.judgeManual) && !d.judgeManual?.reason} detail={d.judgeManual?.reason || undefined} />}
             <MediaBadge media={d.media} />
             {d.article.articleType ? <Chip>{articleTypeLabel(d.article.articleType)}</Chip> : null}
-            <Chip>配信期間 {date(d.startDate)}〜{d.endDate ? date(d.endDate) : "配信中"}</Chip>
+            <Chip>配信期間 {deliveryPeriod(d.startDate, d.endDate)}</Chip>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
             <h1 className="text-[28px] font-bold leading-tight min-w-0 flex-1">
@@ -92,7 +93,6 @@ export default async function CombinationPage({ params, searchParams }: PageProp
             {d.category.name}　｜　登録：{d.createdBy.name}　｜　{date(d.createdAt)}
           </p>
           {d.origin === "own" && !d.judgeManual ? <JudgeBasisLine basis={d.basis} /> : null}
-          {d.autoChangedSinceManual ? <p className="text-sm text-orange font-bold">自動判定が変わりました（現在の自動判定：{d.judgeAuto ? JUDGE_LABEL[d.judgeAuto] : "—"}）</p> : null}
           {d.judgeManual ? <p className="text-xs text-ink-3">手動判定（{d.judgeManual.by ?? "—"}・{dateTime(d.judgeManual.at)}）</p> : null}
       </div>
 
@@ -193,6 +193,8 @@ export default async function CombinationPage({ params, searchParams }: PageProp
       <Card className="p-5">
         <CardTitle>勝因メモ</CardTitle>
         <div className="flex flex-col gap-3">
+          <WinAnalysisPanel combinationId={d.id} analysis={d.winAnalysis} isMiss={d.judge === "miss"} canEdit={can(user.role, "register")} />
+          <h3 className="text-sm font-bold mt-2">手動メモ</h3>
           {d.memos.length === 0 ? <p className="text-sm text-ink-4">まだメモがありません</p> : null}
           {d.memos.map((m) => (
             <div key={m.id} className="bg-canvas px-4 py-3.5">
@@ -246,9 +248,9 @@ function target(d: CombinationDetail, metric: "spend" | "cpa" | "cv" | "mcvr"): 
 
 /** タイトル下のタグ：WHO（年代・性別・悩み）／WHAT（ベネフィット）。 */
 function WhoWhat({ d }: { d: CombinationDetail }) {
-  const who = [d.product.targetAge, d.product.targetGender, d.product.targetPain, ...d.tags.filter((t) => t.type === "ターゲット").map((t) => t.name)].filter((v): v is string => Boolean(v));
+  const who = [d.product.targetAge, d.product.targetGender, d.product.targetPain].filter((v): v is string => Boolean(v));
   const uspHead = d.product.usp?.split(/\r?\n/).map((l) => l.replace(/^[・\s]+/, "").trim()).find(Boolean)?.slice(0, 40);
-  const what = [uspHead, ...d.tags.filter((t) => t.type === "訴求軸").map((t) => t.name)].filter((v): v is string => Boolean(v));
+  const what = uspHead ? [uspHead] : [];
   if (who.length === 0 && what.length === 0) return null;
   const row = (label: string, items: string[]) =>
     items.length > 0 ? (

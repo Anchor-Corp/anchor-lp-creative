@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { driveFileId, drivePreviewUrl } from "./drive";
-import { extractLpPreview, firstImages, parseLpPreview, previewImage } from "./lp-preview";
+import { extractLpPreview, firstImages, parseLpPreview, firstViewImages } from "./lp-preview";
 import { frameTimes, parseVideoAnalysis } from "./video-analysis";
 
 describe("driveFileId", () => {
@@ -38,13 +38,19 @@ describe("LP preview", () => {
     const html = `<head><meta property="og:title" content="首シワ &amp; 対策"><meta property="og:image" content="/og.jpg"><meta name="description" content="説明"></head>`;
     const p = extractLpPreview(html, "https://lp.example/a/b");
     expect(p).toMatchObject({ title: "首シワ & 対策", description: "説明", ogImage: "https://lp.example/og.jpg" });
-    expect(previewImage(p)).toBe("https://lp.example/og.jpg");
+    expect(firstViewImages(p)).toEqual(["https://lp.example/og.jpg"]);
   });
 
   it("falls back to <title> and the first image", () => {
     const p = extractLpPreview(sbHtml, "https://sb.example/");
     expect(p.title).toBe("記事");
-    expect(previewImage(p)).toBe("https://file.mysquadbeyond.com/uploads/a.png");
+    expect(firstViewImages(p)).toEqual(["https://file.mysquadbeyond.com/uploads/a.png", "https://file.mysquadbeyond.com/uploads/b.png"]);
+  });
+
+  it("uses the page's own images for the first view even when it has an OGP banner", () => {
+    const p = extractLpPreview(`<head><meta property="og:image" content="/og.jpg"></head><img src="/fv1.png"><img src="/fv2.png">`, "https://lp.example/a");
+    expect(firstViewImages(p)).toEqual(["https://lp.example/fv1.png", "https://lp.example/fv2.png"]);
+    expect(firstViewImages(null)).toEqual([]);
   });
 
   it("parses stored JSON defensively", () => {
