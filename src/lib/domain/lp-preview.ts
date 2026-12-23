@@ -93,5 +93,12 @@ export function parseLpPreview(raw: unknown): LpPreview | null {
   }
 }
 
-/** The image to show for an LP: OGP first, then the first-view image. */
-export const previewImage = (p: LpPreview | null): string | null => p?.ogImage ?? p?.images[0] ?? null;
+/**
+ * Images that rebuild the LP's first view when stacked in order. LPs slice the first view into several
+ * images, so the first one alone is only a banner; the OGP image is a share banner and is the last resort.
+ */
+export function firstViewImages(p: LpPreview | null): string[] {
+  if (!p) return [];
+  if (p.images.length > 0) return p.images;
+  return p.ogImage ? [p.ogImage] : [];
+}

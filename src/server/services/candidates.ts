@@ -348,8 +348,6 @@ export async function approveDproCandidates(user: CurrentUser, ids: readonly str
     throw new ApiError("VALIDATION_ERROR", "業種カテゴリが未割り当ての候補は承認できません", missingCategory.map((r) => ({ field: "categoryId", reason: "required", id: String(r.id) })));
   }
   const now = new Date().toISOString();
-  const tagRows = await client.execute("SELECT id, name FROM tags WHERE is_active = 1");
-  const tagByName = new Map(tagRows.rows.map((t) => [String(t.name), String(t.id)]));
   const statements: InStatement[] = [];
   const combinationIds: string[] = [];
   const previews = await captureLpPreviews(res.rows);
@@ -368,10 +366,6 @@ export async function approveDproCandidates(user: CurrentUser, ids: readonly str
       { sql: "UPDATE dpro_candidates SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?", args: [user.id, now, String(r.id)] },
       { sql: "INSERT INTO audit_logs (id, at, user_id, action, target_type, target_id, after_json) VALUES (?, ?, ?, 'approve', 'dpro_candidate', ?, ?)", args: [ulid(), now, user.id, String(r.id), JSON.stringify({ combinationId })] },
     );
-    for (const name of r.ai_tags_json ? (JSON.parse(String(r.ai_tags_json)) as string[]) : []) {
-      const tagId = tagByName.get(name);
-      if (tagId) statements.push({ sql: "INSERT OR IGNORE INTO creative_tags (creative_id, tag_id, source) VALUES (?, ?, 'ai')", args: [creativeId, tagId] });
-    }
   }
   await client.batch(statements, "write");
   await refreshSearchIndex(combinationIds).catch(() => undefined);

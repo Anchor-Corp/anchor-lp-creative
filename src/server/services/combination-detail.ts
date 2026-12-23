@@ -72,16 +72,15 @@ export interface CombinationDetail {
   creative: { id: string; kind: "video" | "banner"; durationSec: number | null; width: number | null; height: number | null; mainCopy: string | null; script: ScriptScene[]; r2Key: string | null; sourceUrl: string | null; thumbnailKey: string | null; analysis: VideoAnalysis | null; analyzing: boolean };
   article: { id: string; url: string; finalLpUrl: string | null; title: string | null; articleType: ArticleType | null; blocks: ArticleBlock[]; screenshotKey: string | null; fvKey: string | null; bodyText: string | null; preview: LpPreview | null };
   judge: JudgeResult | null;
-  judgeAuto: JudgeResult | null;
   judgeManual: { value: JudgeResult; reason: string; by: string | null; at: string } | null;
-  autoChangedSinceManual: boolean;
   basis: JudgeBasis | null;
   criteria: CategoryCriteria | null;
   totals: Totals;
   /** 記事全体（同じ記事LPの全クリエイティブ合計）の配信金額 */
   articleSpend: number | null;
   market: { estSpend: number | null; deliveryDays: number | null; views: number | null; snapshotDate: string } | null;
-  tags: { type: string; name: string }[];
+  /** AIが書いた勝因（外れなら外れた理由）の分析。人のメモは memos に残す。 */
+  winAnalysis: { body: string; at: string } | null;
   memos: { id: string; kind: "win" | "next" | "miss"; body: string; author: string; createdAt: string }[];
   sb: { pageName: string | null; versionName: string | null; creativeName: string | null; fetchedAt: string | null } | null;
   dpro: { adId: string; advertiser: string | null; detailUrl: string | null; fetchedAt: string | null } | null;
@@ -202,17 +201,11 @@ export async function getCombinationDetail(id: string, opts: { includeDeleted?: 
 
   const origin = r.origin as "own" | "market";
   const categoryId = String(r.category_id);
-  const [totals, articleSpend, tagsRes, memosRes, marketRes, criteria, dict] = await Promise.all([
+  const [totals, articleSpend, memosRes, marketRes, criteria, dict] = await Promise.all([
     r.metrics_source === "sb" && r.sb_version_id && r.sb_creative_id
       ? sbTotals(String(r.sb_version_id), String(r.sb_creative_id), String(r.media))
       : origin === "own" ? manualTotals(id) : Promise.resolve(EMPTY_TOTALS),
     articleSpendOf(String(r.article_id), r),
-    client.execute({
-      sql: `SELECT DISTINCT tt.name type, t.name, tt.sort_order FROM tags t JOIN tag_types tt ON tt.id = t.tag_type_id
-            WHERE t.id IN (SELECT tag_id FROM creative_tags WHERE creative_id = ? UNION SELECT tag_id FROM article_tags WHERE article_id = ?)
-            ORDER BY tt.sort_order, t.sort_order`,
-      args: [String(r.creative_id), String(r.article_id)],
-    }),
     client.execute({ sql: "SELECT m.*, u.name author FROM memos m LEFT JOIN users u ON u.id = m.created_by WHERE combination_id = ? ORDER BY created_at", args: [id] }),
     client.execute({ sql: "SELECT * FROM market_metrics WHERE combination_id = ? ORDER BY snapshot_date DESC LIMIT 1", args: [id] }),
     origin === "own" ? loadCriteria(categoryId) : Promise.resolve(null),
@@ -262,15 +255,13 @@ export async function getCombinationDetail(id: string, opts: { includeDeleted?: 
     creative: { id: String(r.creative_id), kind: r.kind as "video" | "banner", durationSec: num(r.duration_sec), width: num(r.width), height: num(r.height), mainCopy: str(r.main_copy), script, r2Key: str(r.r2_key), sourceUrl: str(r.source_url), thumbnailKey: str(r.thumbnail_r2_key), analysis: parseVideoAnalysis(r.analysis_json), analyzing: isAnalyzing(r.cr_analysis_status, r.cr_updated_at) },
     article: { id: String(r.article_id), url: String(r.a_url), finalLpUrl: str(r.final_lp_url), title: str(r.a_title), articleType: str(r.a_type) as ArticleType | null, blocks, screenshotKey: str(r.screenshot_r2_key), fvKey: str(r.fv_r2_key), bodyText: str(r.body_text), preview: parseLpPreview(r.preview_json) },
     judge: origin === "market" ? null : finalJudge(manual?.value as "hit" | "fair" | "miss" | null ?? null, judgeAuto),
-    judgeAuto,
     judgeManual: manual,
-    autoChangedSinceManual: Boolean(manual && r.judged_at && String(r.judged_at) > manual.at && judgeAuto !== manual.value),
     basis: r.judge_basis_json ? (JSON.parse(String(r.judge_basis_json)) as JudgeBasis) : null,
     criteria,
     totals,
     articleSpend,
     market: m ? { estSpend: num(m.est_spend), deliveryDays: num(m.delivery_days), views: num(m.views), snapshotDate: String(m.snapshot_date) } : null,
-    tags: tagsRes.rows.map((t) => ({ type: String(t.type), name: String(t.name) })),
+    winAnalysis: r.emotion_relay_ai ? { body: String(r.emotion_relay_ai), at: String(r.emotion_relay_ai_at) } : null,
     memos: memosRes.rows.map((mm) => ({ id: String(mm.id), kind: mm.kind as "win" | "next" | "miss", body: String(mm.body), author: String(mm.author ?? "—"), createdAt: String(mm.created_at) })),
     sb,
     dpro,

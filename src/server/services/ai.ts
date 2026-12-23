@@ -37,7 +37,7 @@ function textOf(message: Anthropic.Message): string {
   return message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
 
-/** Lightweight-model JSON call (tags, article blocks, LP-type judgment). */
+/** Lightweight-model JSON call (article blocks, LP-type judgment). */
 export async function lightJson(system: string, user: string, maxTokens = 4000, label = "light"): Promise<unknown> {
   const env = getEnv();
   try {
@@ -55,29 +55,6 @@ export async function lightJson(system: string, user: string, maxTokens = 4000, 
     if (err instanceof Anthropic.APIError) throw new ApiError("UPSTREAM_ERROR", "AIの呼び出しに失敗しました。時間を置いて再度お試しください");
     throw new ApiError("UPSTREAM_ERROR", "AIの応答を解釈できませんでした。もう一度お試しください");
   }
-}
-
-export interface TagOption {
-  id: string;
-  type: string;
-  name: string;
-}
-
-/** F-09: pick tags only from the admin-defined options; never invent new ones. */
-export async function suggestTags(input: { copy?: string | null; script?: string | null; body?: string | null }, options: readonly TagOption[]): Promise<{ id: string; confidence: number }[]> {
-  const list = options.map((o) => `${o.id}\t${o.type}\t${o.name}`).join("\n");
-  const result = await lightJson(
-    `あなたは広告クリエイティブの分類担当です。${MATERIAL_RULE}\n与えられた選択肢の中からだけタグを選び、JSON配列 [{"id": "...", "confidence": 0〜1}] だけを出力してください。選択肢にないタグは作らないでください。訴求軸タグは必ず1つ以上選んでください。`,
-    `選択肢（id\\t種類\\t名前）:\n${list}\n\n${material("コピー", input.copy)}\n${material("台本", input.script)}\n${material("記事本文", input.body, 4000)}`,
-    4000,
-    "tags",
-  );
-  const valid = new Set(options.map((o) => o.id));
-  if (!Array.isArray(result)) return [];
-  return result
-    .filter((r): r is { id: string; confidence: number } => typeof r === "object" && r !== null && typeof (r as { id?: unknown }).id === "string")
-    .filter((r) => valid.has(r.id))
-    .map((r) => ({ id: r.id, confidence: Math.max(0, Math.min(1, Number(r.confidence) || 0)) }));
 }
 
 /** F-10: decompose an article body into structure blocks of the allowed types. */

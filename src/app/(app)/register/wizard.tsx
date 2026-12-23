@@ -14,8 +14,8 @@ import { ProductStep } from "./steps/product-step";
 import { CreativeStep } from "./steps/creative-step";
 import { ArticleStep } from "./steps/article-step";
 import { CombinationStep, type JudgePreview } from "./steps/combination-step";
-import { TagsStep } from "./steps/tags-step";
-import type { CategoryOption, TagOption, TagTypeOption } from "./steps/shared";
+import { MemoStep } from "./steps/memo-step";
+import type { CategoryOption } from "./steps/shared";
 
 interface Prefill {
   candidateId: string; media: string; startDate: string | null; endDate: string | null; pageId: string | null;
@@ -28,13 +28,11 @@ const STEP_HEADING: Record<StepKey, string> = { ...STEP_LABEL, product: "商材�
 
 export interface WizardProps {
   categories: CategoryOption[];
-  tagTypes: TagTypeOption[];
-  tags: TagOption[];
   candidateId: string | null;
   draftId: string | null;
 }
 
-export function RegisterWizard({ categories, tagTypes, tags, candidateId, draftId: initialDraftId }: WizardProps) {
+export function RegisterWizard({ categories, candidateId, draftId: initialDraftId }: WizardProps) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -184,7 +182,7 @@ export function RegisterWizard({ categories, tagTypes, tags, candidateId, draftI
     creative: state.creative.existingId ? "既存のクリエイティブを使用" : state.creative.r2Key || state.creative.sourceUrl.trim() ? `${state.creative.kind === "video" ? "動画" : "バナー"}${state.creative.durationSec ? ` ${Math.round(Number(state.creative.durationSec))}秒` : ""}${state.creative.script.length ? "・台本あり" : ""}` : "未入力",
     article: state.article.existingId ? "既存の記事LPを使用" : state.article.url ? `${state.article.title || state.article.url}（${state.article.blocks.length}ブロック）` : "未入力",
     combination: state.combination.media ? [mediaLabel(state.combination.media), preview ? `CPA ${yen(preview.cpa)}` : "", state.combination.judge ? JUDGE_LABEL[state.combination.judge] : ""].filter(Boolean).join("・") : "未入力",
-    tags: state.tags.tagIds.length + state.tags.aiTagIds.length > 0 ? `タグ${new Set([...state.tags.tagIds, ...state.tags.aiTagIds]).size}件${state.tags.winMemo ? "・メモあり" : ""}` : "未入力",
+    tags: state.tags.winMemo.trim() || state.tags.nextMemo.trim() ? "メモあり" : "未入力",
   };
   const isMiss = (state.combination.judge || preview?.judge) === "miss";
 
@@ -229,7 +227,7 @@ export function RegisterWizard({ categories, tagTypes, tags, candidateId, draftI
               case "combination":
                 return <CombinationStep state={state} update={update} errors={errors} categoryId={effectiveCategoryId || null} onPreview={setPreview} categoryName={categoryName(effectiveCategoryId)} />;
               case "tags":
-                return <TagsStep state={state} update={update} errors={errors} tagTypes={tagTypes} tags={tags} isMiss={isMiss} attempted={attempted.has("tags")} />;
+                return <MemoStep state={state} update={update} errors={errors} isMiss={isMiss} />;
             }
           })()}
           <div className="flex justify-between items-center gap-3 mt-6 pt-4 border-t border-line-3">

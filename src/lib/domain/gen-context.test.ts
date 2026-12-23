@@ -7,7 +7,6 @@ const ref = (over: Partial<RefSummary> = {}): RefSummary => ({
   origin: "own",
   judge: "hit",
   media: "Meta",
-  tags: "悩み共感・体験談",
   mainCopy: "朝のすっきりを毎日に",
   articleTitle: "40代の腸活",
   blocks: "pain:悩み → proof:体験談 → offer:特典",

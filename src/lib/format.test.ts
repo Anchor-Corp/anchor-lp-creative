@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, date, dateTime, daysBetween, int, jstToday, pct, ratio, yen } from "./format";
+import { addDays, date, dateTime, daysBetween, deliveryPeriod, int, jstToday, pct, ratio, yen } from "./format";
 
 describe("format", () => {
   it("formats yen with separators", () => {
@@ -22,6 +22,11 @@ describe("format", () => {
     expect(dateTime("2026-11-12T21:32:00Z")).toBe("2026/11/13 06:32");
     expect(date("2026-11-13")).toBe("2026/11/13");
     expect(jstToday(new Date("2026-11-12T16:00:00Z"))).toBe("2026-11-13");
+  });
+
+  it("formats the delivery period, open-ended while still running", () => {
+    expect(deliveryPeriod("2026-04-19", "2026-05-18")).toBe("2026/04/19〜2026/05/18");
+    expect(deliveryPeriod("2026-04-19", null)).toBe("2026/04/19〜配信中");
   });
 
   it("does date arithmetic on YYYY-MM-DD", () => {

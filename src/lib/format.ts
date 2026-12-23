@@ -39,6 +39,11 @@ export function date(value: string | null | undefined): string {
   return `${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}`;
 }
 
+/** 配信期間: 2026/04/19〜2026/05/18, or 〜配信中 while there is no end date. */
+export function deliveryPeriod(start: string, end: string | null): string {
+  return `${date(start)}〜${end ? date(end) : "配信中"}`;
+}
+
 /** ISO (UTC) -> 2026/11/13 06:32 (JST) */
 export function dateTime(value: string | null | undefined): string {
   if (!value) return "—";

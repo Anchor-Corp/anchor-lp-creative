@@ -10,17 +10,6 @@ export interface CategoryOption {
   name: string;
   children: { id: string; name: string }[];
 }
-export interface TagTypeOption {
-  id: string;
-  code: string;
-  name: string;
-  required: boolean;
-}
-export interface TagOption {
-  id: string;
-  typeId: string;
-  name: string;
-}
 export interface StepProps {
   state: FormState;
   update: (fn: (s: FormState) => FormState) => void;

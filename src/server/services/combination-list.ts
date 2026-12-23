@@ -1,6 +1,6 @@
 import { isAnalyzing } from "@/lib/domain/analysis-state";
 import "server-only";
-import { parseLpPreview, previewImage } from "@/lib/domain/lp-preview";
+import { firstViewImages, parseLpPreview } from "@/lib/domain/lp-preview";
 import { z } from "zod";
 import type { InValue } from "@libsql/client";
 import { getRawClient } from "../db/client";
@@ -84,9 +84,10 @@ export interface CardRow {
   screenshotKey: string | null;
   /** Creative URL (Drive poster fallback when no thumbnail was stored). */
   sourceUrl: string | null;
-  /** LP image captured at registration (OGP or first view) when no screenshot was uploaded. */
-  lpImage: string | null;
-  tags: string[];
+  /** First-view images captured from the LP, in page order; used when no screenshot was uploaded. */
+  lpImages: string[];
+  startDate: string;
+  endDate: string | null;
   /** AI analysis of the creative / LP: running, or ended without a result. null = nothing pending. */
   analysis: "analyzing" | "failed" | null;
   createdAt: string;
@@ -242,13 +243,7 @@ export async function listCombinations(q: ListQuery): Promise<ListResult> {
   const [rows, count] = await Promise.all([
     client.execute({
       sql: `${METRICS_CTE}
-        SELECT calc.*,
-          (SELECT GROUP_CONCAT(name, '|') FROM (
-             SELECT DISTINCT t.name FROM tags t
-             WHERE t.id IN (SELECT tag_id FROM creative_tags WHERE creative_id = calc.creative_id
-                            UNION SELECT tag_id FROM article_tags WHERE article_id = calc.article_id)
-             LIMIT 3)) AS tag_names
-        FROM calc ${whereSql} ORDER BY ${ORDER[q.sort]}, id LIMIT ? OFFSET ?`,
+        SELECT calc.* FROM calc ${whereSql} ORDER BY ${ORDER[q.sort]}, id LIMIT ? OFFSET ?`,
       args: [...where.args, q.limit + 1, offset],
     }),
     client.execute({ sql: `${METRICS_CTE} SELECT COUNT(*) AS n FROM calc ${whereSql}`, args: where.args }),
@@ -304,8 +299,9 @@ function toCard(r: Record<string, unknown>): CardRow {
     fvKey: strOrNull(r.fv_r2_key),
     screenshotKey: strOrNull(r.screenshot_r2_key),
     sourceUrl: strOrNull(r.source_url),
-    lpImage: previewImage(parseLpPreview(r.preview_json)),
-    tags: r.tag_names ? String(r.tag_names).split("|") : [],
+    lpImages: firstViewImages(parseLpPreview(r.preview_json)),
+    startDate: String(r.start_date),
+    endDate: strOrNull(r.end_date),
     analysis: cardAnalysis(r),
     createdAt: String(r.created_at),
   };

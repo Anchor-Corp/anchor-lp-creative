@@ -10,21 +10,6 @@ import { refreshSearchIndex } from "./embeddings";
 import { SB_ALL_CREATIVES } from "@/lib/domain/sb-creative";
 import { buildExtraVideo, linkStatement } from "./combination-videos";
 
-/** Required tag types (訴求軸) must have at least one tag. */
-async function assertRequiredTags(tagIds: readonly string[]): Promise<void> {
-  const client = getRawClient();
-  const required = await client.execute("SELECT id, name FROM tag_types WHERE required = 1");
-  if (required.rows.length === 0) return;
-  const chosen = tagIds.length
-    ? await client.execute({ sql: `SELECT DISTINCT tag_type_id FROM tags WHERE id IN (${tagIds.map(() => "?").join(",")})`, args: [...tagIds] })
-    : { rows: [] };
-  const have = new Set(chosen.rows.map((r) => String(r.tag_type_id)));
-  const missing = required.rows.filter((r) => !have.has(String(r.id)));
-  if (missing.length > 0) {
-    throw new ApiError("VALIDATION_ERROR", `${missing.map((m) => String(m.name)).join("・")}タグを1つ以上選んでください`, missing.map((m) => ({ field: "tags.tagIds", reason: "required_tag_type", tagType: String(m.name) })));
-  }
-}
-
 /** POST /api/registrations: product → memo in one transaction, then judge + index (spec ch.10). */
 export interface RegistrationResult {
   combinationId: string;
@@ -37,8 +22,6 @@ export interface RegistrationResult {
 export async function register(user: CurrentUser, input: RegistrationInput): Promise<RegistrationResult> {
   const client = getRawClient();
   const now = new Date().toISOString();
-  const tagIds = [...new Set([...input.tags.tagIds, ...input.tags.aiTagIds])];
-  await assertRequiredTags(tagIds);
   const statements: InStatement[] = [];
   const audit = (targetType: string, targetId: string, after: unknown): InStatement => ({
     sql: "INSERT INTO audit_logs (id, at, user_id, action, target_type, target_id, after_json) VALUES (?, ?, ?, 'create', ?, ?, ?)",
@@ -146,13 +129,7 @@ export async function register(user: CurrentUser, input: RegistrationInput): Pro
     rank = 3;
   }
 
-  // 5. Tags & memos
-  const aiSet = new Set(input.tags.aiTagIds);
-  for (const tagId of tagIds) {
-    const source = aiSet.has(tagId) && !input.tags.tagIds.includes(tagId) ? "ai" : "human";
-    statements.push({ sql: "INSERT OR IGNORE INTO creative_tags (creative_id, tag_id, source) VALUES (?, ?, ?)", args: [creativeId, tagId, source] });
-    statements.push({ sql: "INSERT OR IGNORE INTO article_tags (article_id, tag_id, source) VALUES (?, ?, ?)", args: [articleId, tagId, source] });
-  }
+  // 5. Memos
   const isMiss = cb.override?.judge === "miss";
   if (input.tags.winMemo.trim()) {
     statements.push({ sql: "INSERT INTO memos (id, combination_id, kind, body, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [ulid(), combinationId, isMiss ? "miss" : "win", input.tags.winMemo.trim(), user.id, now, now] });

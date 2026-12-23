@@ -6,7 +6,6 @@ export interface RefSummary {
   origin: "own" | "market";
   judge: string | null;
   media: string;
-  tags: string;
   mainCopy: string;
   articleTitle: string;
   blocks: string;
@@ -35,7 +34,7 @@ export function buildInsightTable(refs: readonly RefSummary[]): string {
   return refs
     .map((r) => {
       const head = [`id=${r.id}`, r.origin === "own" ? "自社実績" : "市場事例・推定", `判定:${r.judge ?? "当たり推定"}`, r.media, r.cpa ? `CPA ${yen(r.cpa)}` : ""].filter(Boolean).join("｜");
-      return `- ${head}${line("フック・メインコピー", r.mainCopy)}${line("タグ", r.tags)}${line("記事タイトル", r.articleTitle)}${line("記事の構成", r.blocks)}${line("勝因メモ", r.memos)}`;
+      return `- ${head}${line("フック・メインコピー", r.mainCopy)}${line("記事タイトル", r.articleTitle)}${line("記事の構成", r.blocks)}${line("勝因メモ", r.memos)}`;
     })
     .join("\n");
 }

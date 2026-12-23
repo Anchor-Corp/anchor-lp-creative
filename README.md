@@ -5,7 +5,7 @@ Internal web app from 「開発仕様書 第1版（2026-11-13）」 and the Figm
 - **App**: Next.js 16 (App Router, route handlers under `/api`), deployed to Cloudflare Workers with `@opennextjs/cloudflare`
 - **DB**: Turso (libSQL) via Drizzle + raw SQL. `migrations/0001_init.sql` holds the spec ch.5 DDL and is the source of truth
 - **Files**: R2 (`FILES` binding), private. Served only through `/api/files/*` to signed-in users
-- **AI**: Claude API (`claude-sonnet-5-5` for generation, `claude-haiku-5-5` for tags, article blocks and LP checks). Embeddings: Workers AI `@cf/baai/bge-m3` (1024 dims)
+- **AI**: Claude API (`claude-sonnet-5-5` for generation, `claude-haiku-5-5` for article blocks, win-factor analysis and LP checks). Embeddings: Workers AI `@cf/baai/bge-m3` (1024 dims)
 - **Auth**: Cloudflare Access (Google SSO). Every request verifies `Cf-Access-Jwt-Assertion`. Roles are viewer / editor / admin (spec ch.3), enforced in the API
 
 ## Local development
@@ -62,7 +62,7 @@ src/app/(app)/         screens
 
 ## Status against the spec
 
-Phase 1 screens built: S-01 gallery, S-02 detail, S-04 registration wizard (autosaved drafts, live judgment, AI tags and block decomposition), S-05 Squad beyond candidates, S-06 DPro candidates, S-07 generation (recommendations, streamed set generation, partial regeneration, manual edit and versions, Markdown/PDF export, link to a delivered combination), S-08 my generations, plus A-01, A-02, A-05, A-06, A-07 and A-08.
+Phase 1 screens built: S-01 gallery, S-02 detail, S-04 registration wizard (autosaved drafts, live judgment, AI block decomposition), S-05 Squad beyond candidates, S-06 DPro candidates, S-07 generation (recommendations, streamed set generation, partial regeneration, manual edit and versions, Markdown/PDF export, link to a delivered combination), S-08 my generations, plus A-01, A-02, A-05, A-06, A-07 and A-08.
 
 Not done yet or stubbed:
 - **Squad beyond API (U-08)**: `src/server/integrations/squad-beyond.ts` now calls the public API (`ab_tests`, `ab_tests/{uid}/articles`, `articles/{uid}/html`, `branch_operations/ab_tests/{uid}/parameter_summary`, up to 30 days per call). 取り込み候補 is filled only by the 「最新にする」 button, which loads the 3 beyond pages with the most page views in the last 30 days (via `ab_tests/rankings`), with 「さらに読み込む」 for the next 3 (`src/server/sb-refresh.ts`); the registration wizard loads any page's Versions, Version HTML (text + first-view images) and the delivery period's ad parameters on demand (`src/server/services/sb-picker.ts`), and accepts a pasted console URL; the daily J-03 syncs the last 7 days only for pages behind registered 自社実績 (`src/server/sb-sync.ts`). MCV is beyond's CT (`click`, so `mcpa = ad_spending / click`) and MCVR is its `ctr`. Not yet verified against live data: the `ad_status` values (unknown values count as active)

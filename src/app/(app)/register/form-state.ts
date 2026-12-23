@@ -114,7 +114,7 @@ export interface FormState {
     judge: ManualJudge;
     judgeReason: string;
   };
-  tags: { tagIds: string[]; aiTagIds: string[]; winMemo: string; nextMemo: string };
+  tags: { winMemo: string; nextMemo: string };
 }
 
 export function emptyState(): FormState {
@@ -129,7 +129,7 @@ export function emptyState(): FormState {
       manual: { spend: "", imp: "", click: "", pv: "", cv: "", mcv: "", fsver: "", oar: "" },
       targetCpa: "", judge: "", judgeReason: "",
     },
-    tags: { tagIds: [], aiTagIds: [], winMemo: "", nextMemo: "" },
+    tags: { winMemo: "", nextMemo: "" },
   };
 }
 
@@ -145,7 +145,8 @@ export function restoreState(saved: Partial<FormState> | null | undefined): Form
     extraVideos: (saved.extraVideos ?? []).map((v) => ({ ...emptyExtraVideo(), ...v })),
     article: { ...base.article, ...(saved.article ?? {}), source: saved.article?.source ?? (saved.article?.sbVersionId ? "sb" : "url") },
     combination: { ...combination, metricsSource: combination.metricsSource === "sb" ? "sb" : "manual", manual: { ...base.combination.manual, ...(saved.combination?.manual ?? {}) } },
-    tags: { ...base.tags, ...(saved.tags ?? {}) },
+    // Older drafts also carry tag ids here; only the memos are kept.
+    tags: { winMemo: saved.tags?.winMemo ?? "", nextMemo: saved.tags?.nextMemo ?? "" },
   };
 }
 
